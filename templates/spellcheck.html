@@ -1,0 +1,82 @@
+{% extends "base.html" %}
+{% block content %}
+
+<h2>Spelling Correction System</h2>
+
+<textarea id="txt" maxlength="500" placeholder="Type or paste text here..."></textarea>
+<br><br>
+<button id="checkBtn">Check Spelling</button>
+
+<div id="out"></div>
+<div id="popup" class="popup"></div>
+<script>
+const checkBtn = document.getElementById('checkBtn');
+const txt = document.getElementById('txt');
+const out = document.getElementById('out');
+const popup = document.getElementById('popup');
+
+let lastAnalysis = []; // [{start,end,word,suggestions:[]}, ...]
+
+function escapeHtml(s) {
+  return s.replace(/[&<>]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+}
+
+// 🔹 Main spell check function (used for both manual click and auto recheck)
+async function recheckText(auto=false) {
+  const text = txt.value || "";
+  const res = await fetch('/check', {
+    method:'POST',
+    headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({ text })
+  });
+  const data = await res.json();
+  lastAnalysis = data.items || [];
+
+  out.innerHTML = "";
+  if (lastAnalysis.length === 0) {
+    out.innerHTML = `<div style="color:#9ccc65;">✅ No spelling errors detected.</div>`;
+    return;
+  }
+
+  // Render text with underlines
+  let html = "";
+  let i = 0;
+  for (const item of lastAnalysis) {
+    html += escapeHtml(text.slice(i, item.start));
+    const wordHtml = '<span class="misspelled" data-idx="'+ item.idx +'">'+ escapeHtml(text.slice(item.start, item.end)) +'</span>';
+    html += wordHtml;
+    i = item.end;
+  }
+  html += escapeHtml(text.slice(i));
+  out.innerHTML = html;
+
+  // Bind click handlers for misspelled words
+  out.querySelectorAll('.misspelled').forEach(el => {
+    el.addEventListener('click', () => {
+      const idx = parseInt(el.dataset.idx, 10);
+      const rec = lastAnalysis[idx];
+      popup.innerHTML = '<h3>Suggestions for “'+ escapeHtml(rec.word) +'”</h3>' +
+        (rec.suggestions.length ? rec.suggestions.map(s => '<button class="pop-btn" data-repl="'+ s +'">'+ s +'</button>').join('') : '<div class="hint">No suggestions.</div>');
+      popup.style.display = 'block';
+
+      popup.querySelectorAll('.pop-btn').forEach(btn => {
+        btn.addEventListener('click', async () => {
+          const before = text.slice(0, rec.start);
+          const after  = text.slice(rec.end);
+          txt.value = before + btn.dataset.repl + after;
+          popup.style.display = 'none';
+          await recheckText(true); // 🧠 recheck automatically after fixing
+        });
+      });
+    });
+  });
+}
+
+checkBtn.onclick = () => recheckText();
+
+document.addEventListener('keydown', e => { if (e.key === 'Escape') popup.style.display = 'none'; });
+document.addEventListener('click', e => { if (e.target === popup) popup.style.display = 'none'; });
+</script>
+</body>
+
+{% endblock %}

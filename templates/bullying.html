@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+
+{% block content %}
+
+<h2>Cyberbullying Detection</h2>
+
+<form method="POST" action="/bullying">
+  <textarea name="text" placeholder="Type your message here...">{{ text }}</textarea>
+  <br><br>
+
+  <label>Select Model:</label>
+  <select name="model">
+    <option value="svm">SVM</option>
+    <option value="logreg">Logistic Regression</option>
+    <option value="lstm">LSTM</option>
+  </select>
+  <br><br>
+
+  <button type="submit">Analyze</button>
+</form>
+
+{% if result %}
+<p class="result {{ color | default('black') }}">
+  {{ result }}
+</p>
+{% endif %}
+
+{% endblock %}
